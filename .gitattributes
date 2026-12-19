@@ -1,0 +1,3 @@
+# Linux runs these inside Docker, and it does not accept the line endings of Windows.
+*.sh text eol=lf
+mvnw text eol=lf
