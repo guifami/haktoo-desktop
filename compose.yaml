@@ -1,0 +1,53 @@
+name: haktoo
+
+services:
+  # The program, in the browser.
+  desktop:
+    build: .
+    init: true
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+      mail:
+        condition: service_healthy
+    environment:
+      HAKTOO_DATABASE_URL: jdbc:mysql://database:3306/haktoo
+      HAKTOO_DATABASE_PASSWORD: ${DATABASE_PASSWORD:-haktoo}
+      HAKTOO_MAIL_HOST: mail
+      HAKTOO_TEACHER_PASSWORD: ${TEACHER_PASSWORD:-professor}
+      TZ: ${TZ:-America/Sao_Paulo}
+    ports:
+      - "127.0.0.1:${PORT:-6080}:6080"
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  # Shows the e-mails in a page instead of delivering them.
+  mail:
+    image: axllent/mailpit:v1.35
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAIL_PORT:-1025}:1025"
+      - "127.0.0.1:${MAIL_PAGE_PORT:-8025}:8025"
+
+  database:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: haktoo
+      MYSQL_USER: haktoo
+      MYSQL_PASSWORD: ${DATABASE_PASSWORD:-haktoo}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    ports:
+      - "127.0.0.1:${DATABASE_PORT:-3310}:3306"
+    volumes:
+      - database:/var/lib/mysql
+    healthcheck:
+      # Over TCP on purpose: during its first start, MySQL only answers on the local socket.
+      test: ["CMD-SHELL", "mysql --protocol=tcp -h 127.0.0.1 -u haktoo -p$$MYSQL_PASSWORD -e 'select 1' haktoo"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+volumes:
+  database:
